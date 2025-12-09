@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tadika Homework App with Rewards</title>
+<style>
+  body { font-family: Comic Sans MS; text-align: center; background: #fff0f5; padding: 20px; }
+  
+  /* Logo animation */
+  @keyframes bounce {
+    0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+    40% { transform: translateY(-15px); }
+    60% { transform: translateY(-7px); }
+  }
+  .logo {
+    animation: bounce 2s infinite;
+  }
+
+  /* Gradient title */
+  h1 {
+    background: linear-gradient(to right, #ff9a9e, #fad0c4);
+    -webkit-background-clip: text;
+    color: transparent;
+  }
+
+  table { margin: auto; border-collapse: collapse; width: 90%; max-width: 600px; border-radius: 10px; box-shadow: 2px 2px 10px rgba(0,0,0,0.1);}
+  th, td { border: 2px solid #ff69b4; padding: 10px; font-size: 18px; text-align: center; border-radius: 10px; }
+  th { background-color: #ffb6c1; }
+  td { background-color: #ffe4e1; }
+
+  input, button { padding: 10px; font-size: 16px; margin: 5px; border-radius: 5px; }
+  button { cursor: pointer; }
+
+  .deleteBtn { background-color: red; color: white; border: none; border-radius: 5px; padding: 5px 10px; }
+  .doneBtn { background-color: green; color: white; border: none; border-radius: 5px; padding: 5px 10px; margin-left:5px; }
+
+  .Math { background-color: #FFD700; }       /* Gold */
+  .Drawing { background-color: #87CEEB; }    /* SkyBlue */
+  .English { background-color: #90EE90; }    /* LightGreen */
+  .overdue { background-color: #FF6347 !important; color: white; }
+  .completed { text-decoration: line-through; opacity: 0.6; }
+
+  /* Stars */
+  #stars { font-size: 24px; margin-bottom: 15px; color: #FFD700; }
+  @keyframes pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.5); }
+    100% { transform: scale(1); }
+  }
+  #stars.pop { animation: pop 0.5s; }
+
+  #confetti { position: fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:9999; }
+
+  @media (max-width: 600px) {
+    td, th { font-size: 16px; padding: 8px; }
+    input, button { font-size: 14px; padding: 8px; margin: 3px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Tadika Logo -->
+<img src="https://cdn-icons-png.flaticon.com/512/3064/3064197.png" 
+     alt="Tadika Logo" 
+     class="logo"
+     style="width:100px; height:auto; margin-bottom:10px;">
+
+<h1>Tadika Homework App</h1>
+<div id="stars">⭐ Stars: 0</div>
+
+<h2>Add Homework</h2>
+<input type="text" id="subject" placeholder="Subject (Math, Drawing, English)">
+<input type="date" id="dateAssigned" placeholder="Date Assigned">
+<input type="date" id="dueDate" placeholder="Due Date">
+<button onclick="addHomework()">Add</button>
+
+<h2>Homework List</h2>
+<table id="homeworkTable">
+  <tr>
+    <th>Subject</th>
+    <th>Date Assigned</th>
+    <th>Due Date</th>
+    <th>Action</th>
+  </tr>
+</table>
+
+<div id="confetti"></div>
+
+<audio id="dingSound">
+  <source src="https://www.soundjay.com/button/beep-07.wav" type="audio/wav">
+</audio>
+
+<script>
+// Confetti function
+function confettiEffect() {
+  const confettiContainer = document.getElementById('confetti');
+  for (let i = 0; i < 50; i++) {
+    const conf = document.createElement('div');
+    conf.style.position = 'absolute';
+    conf.style.width = '10px';
+    conf.style.height = '10px';
+    conf.style.backgroundColor = ['#ff0','#f0f','#0ff','#f00','#0f0'][Math.floor(Math.random()*5)];
+    conf.style.top = '0px';
+    conf.style.left = Math.random() * window.innerWidth + 'px';
+    conf.style.opacity = 1;
+    conf.style.borderRadius = '50%';
+    conf.style.transition = 'all 2s linear';
+    confettiContainer.appendChild(conf);
+    setTimeout(() => {
+      conf.style.top = window.innerHeight + 'px';
+      conf.style.opacity = 0;
+    }, 50);
+    setTimeout(() => conf.remove(), 2000);
+  }
+}
+
+// Load saved homework and stars
+let homeworkList = JSON.parse(localStorage.getItem('homeworkList')) || [];
+let stars = JSON.parse(localStorage.getItem('stars')) || 0;
+
+function updateStars() {
+    document.getElementById('stars').innerText = `⭐ Stars: ${stars}`;
+}
+
+function renderTable() {
+    const table = document.getElementById('homeworkTable');
+    table.innerHTML = `
+      <tr>
+        <th>Subject</th>
+        <th>Date Assigned</th>
+        <th>Due Date</th>
+        <th>Action</th>
+      </tr>`;
+    
+    const today = new Date().toISOString().split('T')[0];
+
+    homeworkList.forEach((hw, index) => {
+        const row = table.insertRow();
+        const subjectCell = row.insertCell(0);
+        const assignedCell = row.insertCell(1);
+        const dueCell = row.insertCell(2);
+        const actionCell = row.insertCell(3);
+
+        let icon = '';
+        if(hw.subject.toLowerCase() === 'math') icon = '📚 ';
+        else if(hw.subject.toLowerCase() === 'drawing') icon = '🎨 ';
+        else if(hw.subject.toLowerCase() === 'english') icon = '✏️ ';
+        subjectCell.innerText = icon + hw.subject;
+
+        assignedCell.innerText = hw.dateAssigned;
+        dueCell.innerText = hw.dueDate;
+
+        subjectCell.className = hw.subject;
+
+        if(hw.dueDate < today && !hw.completed) row.classList.add('overdue');
+        if(hw.completed) row.classList.add('completed');
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.innerText = 'Delete';
+        deleteBtn.className = 'deleteBtn';
+        deleteBtn.onclick = () => deleteHomework(index);
+        actionCell.appendChild(deleteBtn);
+
+        if(!hw.completed) {
+            const doneBtn = document.createElement('button');
+            doneBtn.innerText = 'Mark as Done';
+            doneBtn.className = 'doneBtn';
+            doneBtn.onclick = () => markAsDone(index);
+            actionCell.appendChild(doneBtn);
+        }
+    });
+}
+
+function addHomework() {
+    const subject = document.getElementById('subject').value;
+    const dateAssigned = document.getElementById('dateAssigned').value;
+    const dueDate = document.getElementById('dueDate').value;
+    const ding = document.getElementById('dingSound');
+
+    if(subject && dateAssigned && dueDate) {
+        homeworkList.push({subject, dateAssigned, dueDate, completed:false});
+        localStorage.setItem('homeworkList', JSON.stringify(homeworkList));
+        renderTable();
+        ding.play();
+
+        document.getElementById('subject').value = '';
+        document.getElementById('dateAssigned').value = '';
+        document.getElementById('dueDate').value = '';
+    } else {
+        alert("Please fill all fields!");
+    }
+}
+
+function deleteHomework(index) {
+    homeworkList.splice(index, 1);
+    localStorage.setItem('homeworkList', JSON.stringify(homeworkList));
+    renderTable();
+}
+
+function markAsDone(index) {
+    homeworkList[index].completed = true;
+    stars += 1;
+    localStorage.setItem('homeworkList', JSON.stringify(homeworkList));
+    localStorage.setItem('stars', JSON.stringify(stars));
+    renderTable();
+
+    const starsDiv = document.getElementById('stars');
+    starsDiv.innerText = `⭐ Stars: ${stars}`;
+    starsDiv.classList.add('pop');
+    setTimeout(() => starsDiv.classList.remove('pop'), 500);
+
+    document.getElementById('dingSound').play();
+    confettiEffect();
+}
+
+renderTable();
+updateStars();
+</script>
+
+</body>
+</html>
